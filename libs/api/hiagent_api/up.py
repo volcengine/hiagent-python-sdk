@@ -186,7 +186,9 @@ class UpService(Service):
             UP 返回的 `Result`（成功时为空 dict）。
         """
         body = params.model_dump(by_alias=True, exclude_none=True)
-        body["Sha256"] = _normalize_sha256(body.get("Sha256"))
+        # Required field: a blank value is sent as "" for UP to reject, not
+        # dropped like the optional Sha256 fields elsewhere.
+        body["Sha256"] = params.Sha256.strip().lower()
         return _result(self._send_json("Delete", body))
 
     def _send_json(self, action: str, body: Dict[str, Any]) -> requests.Response:
@@ -305,15 +307,16 @@ def _normalize_sha256(value: Optional[str]) -> Optional[str]:
 def _sha256_from_here(file: BinaryIO) -> str:
     """Hash the file from its current position to the end, then seek back so
     the upload sends exactly the hashed bytes."""
+    # Probe tell()/seek() rather than seekable(): Python 3.10's
+    # SpooledTemporaryFile (FastAPI's UploadFile.file) seeks fine but has no
+    # seekable().
     try:
-        seekable = file.seekable()
-    except Exception:
-        seekable = False
-    if not seekable:
+        start = file.tell()
+        file.seek(start)
+    except (AttributeError, OSError, ValueError):
         raise ValueError(
             "UploadRawRequest.Sha256 must be set when the file object cannot seek"
-        )
-    start = file.tell()
+        ) from None
     digest = hashlib.sha256()
     for chunk in iter(lambda: file.read(_CHUNK_SIZE), b""):
         digest.update(chunk)
@@ -324,8 +327,16 @@ def _sha256_from_here(file: BinaryIO) -> str:
 def _download_target(save_to: str) -> str:
     """Resolve SaveTo and reject what an atomic replace must not touch, before
     anything is downloaded."""
+    # realpath drops a trailing separator, which would turn "newdir/" into a
+    # file called newdir; open("newdir/", "wb") refused it.
+    if save_to.endswith(tuple(sep for sep in (os.sep, os.altsep) if sep)):
+        raise IsADirectoryError(f"DownloadRequest.SaveTo is a directory: {save_to}")
     # realpath: a symlinked SaveTo gets its target replaced, as open(SaveTo) did.
     target = os.path.realpath(save_to)
+    if not os.path.isdir(os.path.dirname(target)):
+        raise FileNotFoundError(
+            f"DownloadRequest.SaveTo's directory does not exist: {save_to}"
+        )
     try:
         mode = os.stat(target).st_mode
     except FileNotFoundError:
@@ -341,7 +352,8 @@ def _download_target(save_to: str) -> str:
 
 def _save_atomically(resp: requests.Response, target: str) -> None:
     directory = os.path.dirname(target)
-    temp = os.path.join(directory, f".{os.path.basename(target)}.{uuid.uuid4().hex}.part")
+    # Fixed length: appending to the target's name could exceed NAME_MAX.
+    temp = os.path.join(directory, f".up-{uuid.uuid4().hex}.part")
     exists = os.path.exists(target)
     # Overwriting: stay private until the old mode is copied over, so a 0600
     # file's content is never readable through the partial file. New file:

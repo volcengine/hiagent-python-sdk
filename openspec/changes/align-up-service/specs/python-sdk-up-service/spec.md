@@ -81,7 +81,7 @@ AK、SK、STS token 都未配置时，SDK 必须（MUST）照常发出请求但�
 
 #### Scenario: UploadRaw 文件不可 seek
 
-- **WHEN** 调用方传入不可 seek 的流，且未提供 `Sha256`
+- **WHEN** 调用方传入不可 seek 的流（`tell()` 或 `seek()` 失败），且未提供 `Sha256`
 - **THEN** SDK 必须在发出请求前抛出 `ValueError`
 
 #### Scenario: UploadRaw 提供 Sha256 时不要求可 seek
@@ -96,7 +96,12 @@ AK、SK、STS token 都未配置时，SDK 必须（MUST）照常发出请求但�
 
 ### Requirement: sha256 规范化
 
-SDK 发出的所有 sha256 都必须（MUST）去掉首尾空白并转小写，且不得修改调用方的请求对象。
+SDK 发出的所有 sha256 都必须（MUST）去掉首尾空白并转小写，且不得修改调用方的请求对象。必填的 `Delete.Sha256` 为空白时必须发送空串，不得发送 `null`。
+
+#### Scenario: 没有 seekable() 的文件对象
+
+- **WHEN** 调用方未提供 `Sha256`，传入的文件对象没有 `seekable()` 方法但能 `tell()`、`seek()`（如 Python 3.10 的 `SpooledTemporaryFile`）
+- **THEN** SDK 必须照常计算 sha256 并上传
 
 #### Scenario: 大写哈希
 
@@ -207,7 +212,17 @@ SDK 发出的所有 sha256 都必须（MUST）去掉首尾空白并转小写，�
 #### Scenario: 父目录不存在
 
 - **WHEN** `SaveTo` 的父目录不存在
-- **THEN** SDK 抛出 `FileNotFoundError`，不自动创建目录，与旧版 `open(SaveTo, "wb")` 一致
+- **THEN** SDK 必须在发出请求前抛出 `FileNotFoundError`，不自动创建目录，与旧版 `open(SaveTo, "wb")` 一致
+
+#### Scenario: SaveTo 以路径分隔符结尾
+
+- **WHEN** `SaveTo` 以路径分隔符结尾，且该路径不存在
+- **THEN** SDK 必须在发出请求前抛出 `IsADirectoryError`，不创建任何文件
+
+#### Scenario: 目标文件名很长
+
+- **WHEN** `SaveTo` 的文件名合法但接近系统上限
+- **THEN** 下载必须成功，临时文件名的长度不依赖目标文件名
 
 #### Scenario: 下载中断
 

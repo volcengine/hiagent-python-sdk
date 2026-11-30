@@ -45,11 +45,30 @@ def test_writes_file(tmp_path):
     assert_signed_as_sent(adapter.sent[0])
 
 
-def test_missing_parent_directory_is_not_created(tmp_path):
-    service, _ = make_service(_serve())
+def test_missing_parent_directory_fails_before_sending(tmp_path):
+    service, adapter = make_service(_serve())
     with pytest.raises(FileNotFoundError):
         _download(service, tmp_path / "missing" / "file.bin")
+    assert adapter.sent == []
     assert _listing(tmp_path) == []
+
+
+def test_trailing_separator_is_a_directory_path_even_if_missing(tmp_path):
+    service, adapter = make_service(_serve())
+    with pytest.raises(IsADirectoryError):
+        _download(service, str(tmp_path / "newdir") + os.sep)
+    assert adapter.sent == []
+    assert _listing(tmp_path) == []
+
+
+def test_long_target_name_within_name_max(tmp_path):
+    # 234 characters: a legal name, but too long once 39 more are added
+    # (NAME_MAX is 255 bytes on Linux, 255 characters on macOS).
+    name = "a" * 230 + ".bin"
+    service, _ = make_service(_serve())
+    _download(service, tmp_path / name)
+    assert (tmp_path / name).read_bytes() == CONTENT
+    assert _listing(tmp_path) == [name]
 
 
 def test_parameters_go_in_query_with_empty_body_and_no_save_to(tmp_path):

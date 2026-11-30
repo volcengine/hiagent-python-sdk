@@ -1,5 +1,6 @@
 import io
 import json
+import tempfile
 
 import pytest
 import volcengine
@@ -37,6 +38,30 @@ class Untouchable(io.RawIOBase):
 
     def tell(self):
         raise AssertionError("file was inspected")
+
+
+class NoSeekableMethod:
+    """Can tell() and seek() but has no seekable(), like Python 3.10's
+    SpooledTemporaryFile (FastAPI's UploadFile.file)."""
+
+    def __init__(self, data: bytes):
+        self._buffer = io.BytesIO(data)
+
+    def read(self, size=-1):
+        return self._buffer.read(size)
+
+    def tell(self):
+        return self._buffer.tell()
+
+    def seek(self, offset, whence=0):
+        return self._buffer.seek(offset, whence)
+
+
+def _spooled(data: bytes):
+    file = tempfile.SpooledTemporaryFile()
+    file.write(data)
+    file.seek(0)
+    return file
 
 
 class OneShotStream(io.RawIOBase):
@@ -296,6 +321,15 @@ def test_upload_raw_hashes_and_sends_from_current_position():
     assert sent.headers["X-Content-Sha256"] == sha256_hex(CONTENT[5:])
 
 
+@pytest.mark.parametrize("make_file", [NoSeekableMethod, _spooled])
+def test_upload_raw_hashes_files_that_can_seek_without_seekable(make_file):
+    service, adapter = make_service(_ok(UPLOAD_RESULT))
+    service.UploadRaw(up_types.UploadRawRequest(Id="file-0001"), make_file(CONTENT))
+    sent = adapter.sent[0]
+    assert sent.body == CONTENT
+    assert sent.headers["X-Content-Sha256"] == sha256_hex(CONTENT)
+
+
 def test_upload_raw_streams_unseekable_input_when_sha256_given():
     service, adapter = make_service(_ok(UPLOAD_RESULT))
     req = up_types.UploadRawRequest(Id="file-0001", Sha256=sha256_hex(CONTENT))
@@ -371,3 +405,9 @@ def test_delete_sends_lowercased_sha256_and_returns_result():
     assert sent.json() == {"Id": "file-0001", "Sha256": LOWER_SHA}
     assert json.loads(sent.body) == sent.json()
     assert req.Sha256 == UPPER_SHA
+
+
+def test_delete_sends_blank_sha256_as_empty_string_not_null():
+    service, adapter = make_service(_ok({}))
+    service.Delete(up_types.DeleteRequest(Id="file-0001", Sha256="   "))
+    assert adapter.sent[0].json() == {"Id": "file-0001", "Sha256": ""}

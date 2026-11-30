@@ -79,7 +79,10 @@ def test_upload_long_live_download_delete(tmp_path):
         )
         assert target.read_bytes() == content
     finally:
-        if long_lived:
-            upload.Delete(up_types.DeleteRequest(Id=long_live_id, Sha256=digest))
-        if uploaded:
-            upload.Delete(up_types.DeleteRequest(Id=upload_id, Sha256=digest))
+        # Nested so a failure deleting one association still deletes the other.
+        try:
+            if long_lived:
+                upload.Delete(up_types.DeleteRequest(Id=long_live_id, Sha256=digest))
+        finally:
+            if uploaded:
+                upload.Delete(up_types.DeleteRequest(Id=upload_id, Sha256=digest))

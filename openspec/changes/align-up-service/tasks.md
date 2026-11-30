@@ -38,6 +38,7 @@
 - [x] 4.2 实现：`with` 包住流式响应，临时文件、长度核对、`copymode`、`os.replace`；做两项变异验证：改成直接写目标文件时中断用例必须失败，去掉长度核对时短响应用例必须失败。
 - [x] 4.3 自审补充（先写测试，再实现）：AK 尾随换行用 `fullmatch` 拦截；只配 STS token 时报错；不跟随重定向，3xx 和空响应体错误带状态码；`SaveTo` 为目录或非普通文件时发请求前报错；覆盖已有文件时临时文件以 0600 创建。变异验证：临时文件改回 0o666 时 0600 用例失败。
 - [x] 4.4 简化（先改测试，再实现）：`sign()` 直接接收 payload hash、只返回签名 Header；签名与发送的 method 都取自 `ApiInfo`；去掉自动创建父目录，父目录不存在时抛 `FileNotFoundError`。
+- [x] 4.5 第三轮 review（先写失败用例，再实现）：可 seek 判断改为试 `tell()`/`seek()`，兼容 3.10 的 `SpooledTemporaryFile`；临时文件名改为定长 `.up-<uuid>.part`；`SaveTo` 以分隔符结尾、父目录不存在都在发请求前报错；`Delete` 空白 `Sha256` 发 `""` 不发 `null`；e2e 清理改为两层 `try/finally`；design 中 `from None` 的描述改正。
 
 ## 5. 调用方、示例与文档
 

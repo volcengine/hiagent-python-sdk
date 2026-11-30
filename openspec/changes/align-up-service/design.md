@@ -79,7 +79,7 @@ def sign(method: str, url: str, payload_hash: str, *, ak: str, sk: str,
 `requests` 设置含 `\r`、`\n` 或首部空白的 Header 时抛出的 `InvalidHeader` 会把整个 Header 值写进异常信息。会进入 Header 的凭证只有 AK（写进 `Authorization`）和 STS token（`X-Security-Token`）；其中真正的秘密是 STS token，常见出错方式是从文件读入时带了尾随换行。所以只做两件事：
 
 - `session_token` 先去首尾空白，去完为空则视为没有 STS。
-- `ak`、`session_token` 只能包含可打印 ASCII（`0x21`–`0x7e`），否则抛 `ValueError`。用 `re.fullmatch` 判断：`re.match` 加 `$` 时 `$` 会匹配末尾 `\n` 之前的位置，不 strip 的 AK 带尾随换行就会漏过检查。异常信息只说明是哪一项不合法，不包含值，并用 `from None` 断开原始异常。
+- `ak`、`session_token` 只能包含可打印 ASCII（`0x21`–`0x7e`），否则抛 `ValueError`。用 `re.fullmatch` 判断：`re.match` 加 `$` 时 `$` 会匹配末尾 `\n` 之前的位置，不 strip 的 AK 带尾随换行就会漏过检查。异常信息只说明是哪一项不合法，不包含值。检查不在 `except` 块里进行，抛出的 `ValueError` 的 `__cause__`、`__context__` 都为空，不会通过异常链带出原始异常。
 
 不另做的校验：SK 不进入任何 Header，只参与 HMAC；region 来自构造参数，不是凭据，写错只会导致服务端验签失败。AK、SK 是否为空由下一节的规则处理。
 
@@ -153,14 +153,14 @@ Method   签名和发送都取 ApiInfo.method（五个 Action 均为 POST），�
 - `UploadRaw`：
   - `Sha256` 去首尾空白后非空：转小写后放进 `X-Content-Sha256`，UP 会用它校验文件内容。文件对象不需要可 seek，直接流式上传。
   - `Sha256` 为 `None` 或去空白后为空：视为未提供（与 Java `UpClient` 一致，兼容旧代码传 `""`）。记录 `file.tell()`，按 64 KiB 分块读到末尾算 SHA-256，再 `seek` 回原位置后上传。所以从非零偏移开始的文件对象只会哈希并上传剩余字节。IO 两遍，内存占用固定。不能"边读边算"，因为哈希要先写进请求头并参与签名。
-  - 未提供 `Sha256` 且文件对象不可 seek（没有 `seekable`、返回假或抛错）：抛 `ValueError`，提示调用方提供 `Sha256`。
+  - 未提供 `Sha256` 时，直接试一次 `tell()` 和 `seek(当前位置)`，抛 `AttributeError`、`OSError` 或 `ValueError` 就视为不可 seek，抛 `ValueError` 提示调用方提供 `Sha256`。不调用 `seekable()`：Python 3.10 的 `SpooledTemporaryFile`（FastAPI `UploadFile.file` 的类型）没有这个方法，但能正常 `tell`/`seek`。
 - `DownloadKey`、`Download`：请求体为空，`X-Content-Sha256` 为空串的 SHA-256。
 - JSON 请求：对最终发送的字节计算。
 - 每个请求都发送 `X-Content-Sha256`。不发时 UP 会在鉴权中间件里读完整个请求体来算哈希，大文件会占满服务端内存。
 
 ### sha256 规范化
 
-规则：去首尾空白，转小写。覆盖 SDK 发出的所有 sha256：`UploadRaw` 的 `X-Content-Sha256`、`DownloadKey` 和 `Download` 的 `Sha256` query、`Delete` 请求体里的 `Sha256`。在 dump 出的 dict 上改写，调用方的模型对象不变。
+规则：去首尾空白，转小写。可选的 `Sha256`（`UploadRaw`、`DownloadKey`、`Download`）去空白后为空时视为未提供；`Delete` 的 `Sha256` 是必填，空白时照发 `""`，由 UP 的必填校验报错，而不是发出 `null`。覆盖 SDK 发出的所有 sha256：`UploadRaw` 的 `X-Content-Sha256`、`DownloadKey` 和 `Download` 的 `Sha256` query、`Delete` 请求体里的 `Sha256`。在 dump 出的 dict 上改写，调用方的模型对象不变。
 
 只规范化上传会造成不一致：大写哈希的上传从失败变成成功，同一个哈希的 `Delete` 却在大小写敏感的库上什么也没删、也不报错。所以全部规范化。
 
@@ -185,11 +185,11 @@ Python 的 `int` 没有溢出问题，`Size` 不需要 Java 那样的 `Long` 兼
 
 ### `Download` 落盘
 
-1. 发请求前：`SaveTo` 为空白串时抛 `ValueError`。如果不拦，`os.path.realpath("")` 会返回当前目录，整个文件下载完后才在替换时报 `IsADirectoryError`。同样在发请求前 `stat(realpath(SaveTo))`：不存在则继续；是目录抛 `IsADirectoryError`；不是普通文件（设备、FIFO、socket）抛 `ValueError`。原子替换会把设备节点本身换成普通文件，例如容器里以 root 传 `/dev/null`；不为这类目标回退到直接写入，那样会多一条写入路径，FIFO 还会阻塞下载连接。
+1. 发请求前：`SaveTo` 为空白串时抛 `ValueError`。如果不拦，`os.path.realpath("")` 会返回当前目录，整个文件下载完后才在替换时报 `IsADirectoryError`。`SaveTo` 以路径分隔符结尾时抛 `IsADirectoryError`（`realpath` 会去掉末尾分隔符，把 `newdir/` 变成名为 `newdir` 的文件）；解析后的父目录不存在时抛 `FileNotFoundError`，不自动创建，与旧版 `open(SaveTo, "wb")` 一致，自动建目录不属于"对齐 UP"的范围，路径写错时还会悄悄建出一串目录。然后 `stat(realpath(SaveTo))`：不存在则继续；是目录抛 `IsADirectoryError`；不是普通文件（设备、FIFO、socket）抛 `ValueError`。原子替换会把设备节点本身换成普通文件，例如容器里以 root 传 `/dev/null`；不为这类目标回退到直接写入，那样会多一条写入路径，FIFO 还会阻塞下载连接。
 2. 用 `with self._send(..., stream=True) as resp:` 包住整个处理过程，非 200 或中途异常时都会释放连接。
 3. 响应非 200：读取响应体作为错误信息抛出，不创建任何文件。
-4. 用 `os.path.realpath(SaveTo)` 得到最终目标，这样 `SaveTo` 是符号链接时，替换的是它指向的文件，与原先 `open(SaveTo, "wb")` 的效果一致。父目录不存在时不自动创建，创建临时文件时抛 `FileNotFoundError`，与旧版一致；自动建目录不属于"对齐 UP"的范围，路径写错时还会悄悄建出一串目录。
-5. 在目标同一目录下用 `open(tmp, "xb", opener=...)` 创建随机名的临时文件。目标不存在时以 0o666 创建，权限按进程 umask 生成，与普通 `open()` 相同（不用 `mkstemp`，它固定创建 0600）；目标已存在时以 0o600 创建，直到第 8 步复制原权限之前都不对其他用户可读，否则覆盖 0600 私有文件时，下载期间以及进程被杀后残留的临时文件都会是 0644。创建放在 `try` 之外：极端情况下随机名撞上已有文件时，不会误删别人的文件。
+4. 用 `os.path.realpath(SaveTo)` 得到最终目标，这样 `SaveTo` 是符号链接时，替换的是它指向的文件，与原先 `open(SaveTo, "wb")` 的效果一致。
+5. 在目标同一目录下用 `open(tmp, "xb", opener=...)` 创建定长随机名的临时文件 `.up-<uuid>.part`。不把目标文件名拼进去：那样会多出 39 字节，接近上限的合法文件名会因 `ENAMETOOLONG` 失败。目标不存在时以 0o666 创建，权限按进程 umask 生成，与普通 `open()` 相同（不用 `mkstemp`，它固定创建 0600）；目标已存在时以 0o600 创建，直到第 8 步复制原权限之前都不对其他用户可读，否则覆盖 0600 私有文件时，下载期间以及进程被杀后残留的临时文件都会是 0644。创建放在 `try` 之外：极端情况下随机名撞上已有文件时，不会误删别人的文件。
 6. 用 `resp.iter_content` 按块写入临时文件并累计字节数。
 7. 长度核对：响应带 `Content-Length` 且没有 `Content-Encoding` 时，写入字节数必须等于 `Content-Length`，否则抛异常。不能只依赖 urllib3：本仓库 lock 的是 2.6.3，它默认校验长度；但 requests 允许用户装 urllib3 1.26，1.26 默认不校验，短读会被当成正常结束，残缺文件随后被原子替换上去，"失败不破坏旧文件"就失效了。UP 未加密时总会声明 `Content-Length`（压缩时为压缩后的大小），加密输出不声明，此时跳过核对。
 8. 目标已存在时用 `shutil.copymode` 把原有权限位带到临时文件，然后 `os.replace(tmp, target)` 原子替换。保留权限位不是可有可无：否则一个 0600 的私有文件被替换后会按 umask 变成 0644。不做 `fsync`：它解决的是断电后的持久性，不是这次要解决的"传输失败不破坏旧文件"，测不出效果，还会拖慢大文件下载。
@@ -233,12 +233,12 @@ Python 的 `int` 没有溢出问题，`Size` 不需要 Java 那样的 `Long` 兼
    - `Sha256` 为 `None`、`""`、`"   "` 时都自动计算，上传内容完整；
    - 文件对象已 seek 到非零偏移时，只哈希并上传剩余字节；
    - 提供了 `Sha256` 时，不可 seek 的流照常流式上传；
-   - 未提供 `Sha256` 且流不可 seek 时抛 `ValueError`，没有发请求；
+   - 未提供 `Sha256` 且流不可 seek 时抛 `ValueError`，没有发请求；没有 `seekable()` 但能 `tell`/`seek` 的文件对象（含 `SpooledTemporaryFile`）照常自动计算；`Delete` 的 `Sha256` 为空白时发出 `""` 而不是 `null`；
    - `UploadRaw` 的 `Id` 为空串时抛 `ValueError`，且发生在读文件和 `seekable()` 判断之前（用一个读取即报错的文件对象验证）；`Id` 为空白串时照常发送；
    - `LongLive` 的 `ID` 为空串时不发请求；`LongLiveRequest(Id=...)` 序列化后的键是 `ID`；
    - 响应缺 `Result` 时五个方法都抛含 `no Result in response` 的异常；新响应字段能解析，缺失时为 `None`。
 7. **下载落盘**：
-   - 内容正确；父目录不存在时抛 `FileNotFoundError`，不创建目录；
+   - 内容正确；父目录不存在、`SaveTo` 以分隔符结尾时，都在发请求前报错且不创建任何东西；230 个字符的目标文件名可以正常下载；
    - `SaveTo` 为空白串时抛 `ValueError`，没有发请求；
    - 非 200 时不创建文件，连接被释放；
    - 中途中断，用 fake adapter 构造两种情况：响应体比声明的 `Content-Length` 短（SDK 自己的长度核对会报错，不依赖 urllib3 版本），以及响应流读到一半抛异常。两种情况下旧文件内容都不变，目录里也不残留临时文件；
