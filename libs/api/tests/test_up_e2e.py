@@ -36,6 +36,9 @@ def _service(endpoint_env: str) -> UpService:
     service = UpService(endpoint=os.environ[endpoint_env], region="cn-north-1")
     service.set_ak(os.environ["VOLC_ACCESSKEY"])
     service.set_sk(os.environ["VOLC_SECRETKEY"])
+    # UP copies each upload inside object storage before answering; the 5 s
+    # default can expire first on a slow deployment.
+    service.set_socket_timeout(30)
     return service
 
 
