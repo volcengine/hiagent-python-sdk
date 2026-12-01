@@ -1042,7 +1042,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiofiles", specifier = ">=23.1.0" },
-    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "httpx", specifier = ">=0.28.1,<1" },
     { name = "httpx-sse", specifier = ">=0.4.0" },
     { name = "pydantic", specifier = ">=2.11.5" },
     { name = "python-dotenv", specifier = ">=1.1.0" },
@@ -1173,6 +1173,7 @@ dev = [
     { name = "marshmallow" },
     { name = "mcp" },
     { name = "orjson" },
+    { name = "packaging" },
     { name = "protobuf" },
     { name = "pygments" },
     { name = "pyjwt" },
@@ -1201,6 +1202,7 @@ dev = [
     { name = "marshmallow", specifier = ">=3.26.2" },
     { name = "mcp", specifier = ">=1.23.0" },
     { name = "orjson", specifier = ">=3.11.6" },
+    { name = "packaging", specifier = ">=24.2" },
     { name = "protobuf", specifier = ">=5.29.6" },
     { name = "pygments", specifier = ">=2.20.0" },
     { name = "pyjwt", specifier = ">=2.12.0" },
