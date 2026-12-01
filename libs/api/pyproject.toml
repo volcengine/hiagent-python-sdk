@@ -8,7 +8,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "volcengine>=1.0.219",
-    "httpx>=0.28.1",
+    "httpx>=0.28.1,<1",
     "httpx-sse>=0.4.0",
     "aiofiles>=23.1.0",
     "pydantic>=2.11.5",

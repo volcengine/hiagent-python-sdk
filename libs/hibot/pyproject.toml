@@ -7,12 +7,15 @@ requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Hibot SDK Maintainers" }]
 dependencies = [
-    "httpx>=0.28.1",
+    "httpx>=0.28.1,<1",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=9",
+    # tests/test_hibot_dependencies.py builds the wheel in-process.
+    "hatchling>=1.27.0",
+    "packaging>=24.2",
 ]
 
 [build-system]

@@ -23,6 +23,7 @@ dev = [
     "langchain>=0.3.25",
     "pytest>=9.0.3",
     "hatchling>=1.27.0",
+    "packaging>=24.2",
     "hiagent-components",
     "hiagent-api",
     "hiagent-eva",

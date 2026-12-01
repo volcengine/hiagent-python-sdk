@@ -7,7 +7,7 @@ service. The SDK also preserves VOLC v4 signing and SSE event normalization.
 
 > Distribution name: `hibot` (PyPI). Top-level import: `hibot`.
 >
-> Requires **Python 3.10+**, depends on `httpx>=0.28.1`.
+> Requires **Python 3.10+**, depends on `httpx>=0.28.1,<1`.
 
 ---
 

@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import hatchling.build
 import pytest
 from hiagent_api.base import VERSION
+from packaging.requirements import Requirement
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 
@@ -51,6 +52,22 @@ def test_wheel_installs_only_the_package(distributions):
         assert "LICENSE" in metadata.get_all("License-File", [])
         packaged_license = archive.read(f"{dist_info}licenses/LICENSE")
         assert packaged_license == (PACKAGE_DIR / "LICENSE").read_bytes()
+
+
+def test_wheel_keeps_httpx_below_1(distributions):
+    (wheel,) = distributions.glob("*.whl")
+    with zipfile.ZipFile(wheel) as archive:
+        (metadata_path,) = (
+            n for n in archive.namelist() if n.endswith(".dist-info/METADATA")
+        )
+        metadata = email.message_from_bytes(archive.read(metadata_path))
+    requirements = [Requirement(r) for r in metadata.get_all("Requires-Dist", [])]
+    (httpx,) = (r for r in requirements if r.name == "httpx")
+    # httpx 1.0 pre-releases drop TransportError, which httpx-sse 0.4 subclasses, so
+    # `pip install --pre hiagent-api` must not resolve to them.
+    assert httpx.specifier.contains("0.29.0", prereleases=True)
+    assert not httpx.specifier.contains("1.0.dev6", prereleases=True)
+    assert not httpx.specifier.contains("1.0.0", prereleases=True)
 
 
 def test_source_archive_paths(distributions):
