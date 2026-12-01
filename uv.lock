@@ -1136,6 +1136,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "chainlit" },
+    { name = "hatchling" },
 ]
 
 [package.metadata]
@@ -1150,7 +1151,10 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "chainlit", specifier = ">=2.9.4" }]
+dev = [
+    { name = "chainlit", specifier = ">=2.9.4" },
+    { name = "hatchling", specifier = ">=1.27.0" },
+]
 
 [[package]]
 name = "hiagent-sdk-monorepo"

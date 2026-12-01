@@ -31,4 +31,6 @@ exclude = [
 [dependency-groups]
 dev = [
     "chainlit>=2.9.4",
+    # tests/test_observe_distribution.py builds the wheel in-process.
+    "hatchling>=1.27.0",
 ]
