@@ -1,3 +1,5 @@
+# The file name carries the package prefix: libs/*/tests have no __init__.py, so
+# two test modules with the same basename break `pytest libs` collection.
 import email
 import subprocess
 import tarfile
@@ -5,15 +7,19 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 import pytest
+from hiagent_api.base import VERSION
+
+PACKAGE_DIR = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
 def distributions(tmp_path_factory):
-    repository = Path(__file__).resolve().parents[3]
     output = tmp_path_factory.mktemp("api-distributions")
+    # --offline keeps the default test run off the network; it needs hatchling in
+    # the uv cache, which `uv sync` (and CI) already puts there.
     subprocess.run(
         ["uv", "build", "--offline", "--package", "hiagent-api", "--out-dir", str(output)],
-        cwd=repository,
+        cwd=PACKAGE_DIR.parents[1],
         check=True,
         capture_output=True,
         text=True,
@@ -30,16 +36,23 @@ def test_wheel_installs_only_the_package(distributions):
             normalized = path.as_posix() + ("/" if entry.is_dir() else "")
             assert not path.is_absolute() and ".." not in path.parts
             assert entry.filename == normalized, entry.filename
-        assert "hiagent_api/__init__.py" in names
+        (metadata_path,) = (n for n in names if n.endswith(".dist-info/METADATA"))
+        dist_info = metadata_path.removesuffix("METADATA")
+        assert dist_info == f"hiagent_api-{VERSION}.dist-info/"
+        # Anything else would land at the top of site-packages (tests/, README.md...).
+        stray = [n for n in names if not n.startswith(("hiagent_api/", dist_info))]
+        assert stray == []
         assert "hiagent_api/up.py" in names
         assert "hiagent_api/_up_signer.py" in names
-        # Anything else would land at the top of site-packages (tests/, README.md...).
-        assert all(
-            name.startswith("hiagent_api/") or ".dist-info/" in name for name in names
-        ), [n for n in names if not n.startswith("hiagent_api/")]
-        (metadata_path,) = (n for n in names if n.endswith(".dist-info/METADATA"))
+
         metadata = email.message_from_bytes(archive.read(metadata_path))
         assert metadata["Name"] == "hiagent-api"
+        assert metadata["Version"] == VERSION
+        assert metadata["Summary"] == "HiAgent API SDK"
+        assert metadata["License-Expression"] == "Apache-2.0"
+        assert "LICENSE" in metadata.get_all("License-File", [])
+        packaged_license = archive.read(f"{dist_info}licenses/LICENSE")
+        assert packaged_license == (PACKAGE_DIR / "LICENSE").read_bytes()
 
 
 def test_source_archive_paths(distributions):
@@ -51,7 +64,8 @@ def test_source_archive_paths(distributions):
         assert not path.is_absolute() and ".." not in path.parts
         assert name == path.as_posix(), name
     roots = {PurePosixPath(name).parts[0] for name in names}
-    assert len(roots) == 1
+    assert roots == {f"hiagent_api-{VERSION}"}
     (root,) = roots
+    assert f"{root}/LICENSE" in names
     assert f"{root}/hiagent_api/up.py" in names
     assert not any(name.startswith(f"{root}/examples/") for name in names)
