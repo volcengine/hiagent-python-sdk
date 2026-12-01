@@ -1,11 +1,11 @@
 # The file name carries the package prefix: libs/*/tests have no __init__.py, so
 # two test modules with the same basename break `pytest libs` collection.
 import email
-import subprocess
 import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
+import hatchling.build
 import pytest
 from hiagent_api.base import VERSION
 
@@ -15,15 +15,13 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module")
 def distributions(tmp_path_factory):
     output = tmp_path_factory.mktemp("api-distributions")
-    # --offline keeps the default test run off the network; it needs hatchling in
-    # the uv cache, which `uv sync` (and CI) already puts there.
-    subprocess.run(
-        ["uv", "build", "--offline", "--package", "hiagent-api", "--out-dir", str(output)],
-        cwd=PACKAGE_DIR.parents[1],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    # Call the PEP 517 hooks of the hatchling locked in the dev group, from the
+    # package's own directory: no uv binary, cache or network needed, and it works
+    # in the repository (libs/api) as well as in an unpacked sdist.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.chdir(PACKAGE_DIR)
+        hatchling.build.build_wheel(str(output))
+        hatchling.build.build_sdist(str(output))
     return output
 
 
