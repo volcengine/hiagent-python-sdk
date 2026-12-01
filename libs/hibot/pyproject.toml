@@ -13,6 +13,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=9",
+    # tests/test_hibot_dependencies.py builds the wheel in-process.
+    "hatchling>=1.27.0",
+    "packaging>=24.2",
 ]
 
 [build-system]
