@@ -18,6 +18,7 @@ import os
 import time
 from collections import OrderedDict
 from typing import AsyncGenerator, Generator, Optional, Union
+from urllib.parse import urlsplit
 
 import aiofiles
 import httpx
@@ -593,6 +594,18 @@ class AppAPIMixin:
         ) as event_source:
             async for sse in event_source.aiter_sse():
                 yield sse
+
+
+def parse_top_endpoint(endpoint: str) -> tuple[str, str]:
+    parsed = urlsplit(endpoint)
+    host = parsed.hostname
+    if not parsed.scheme or not host:
+        raise ValueError(f"invalid endpoint format: {endpoint}")
+    if ":" in host:
+        host = f"[{host}]"
+    if parsed.port is not None:
+        host = f"{host}:{parsed.port}"
+    return parsed.scheme, host
 
 
 class BaseSchema(BaseModel):

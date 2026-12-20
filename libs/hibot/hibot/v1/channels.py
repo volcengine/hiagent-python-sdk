@@ -18,8 +18,19 @@ from .types import (
 )
 
 
+def _credentials(vault_id, **inline) -> dict:
+    credentials = {key: value for key, value in inline.items() if value is not None}
+    if vault_id is None:
+        return credentials
+    if not vault_id.strip():
+        raise ValueError("hibot: VaultID must not be blank")
+    if credentials:
+        raise ValueError("hibot: supply VaultID or inline channel credentials, not both")
+    return {"VaultID": vault_id}
+
+
 def _feishu_config(params: V1FeishuChannelConfigParams) -> dict:
-    body = {"AppID": params.app_id, "AppSecret": params.app_secret}
+    body = _credentials(params.vault_id, AppID=params.app_id, AppSecret=params.app_secret)
     for key, value in (
         ("EncryptKey", params.encrypt_key),
         ("VerificationToken", params.verification_token),
@@ -39,7 +50,7 @@ def _feishu_config(params: V1FeishuChannelConfigParams) -> dict:
 
 
 def _wecom_config(params: V1WeComChannelConfigParams) -> dict:
-    return {"BotID": params.bot_id, "Secret": params.secret}
+    return _credentials(params.vault_id, BotID=params.bot_id, Secret=params.secret)
 
 
 def _channel_payload(params) -> dict:

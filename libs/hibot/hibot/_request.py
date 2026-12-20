@@ -21,6 +21,8 @@ class Action:
     action: str
     body: Any = None
     stream: bool = False
+    path: str = ""
+    workspace_header: bool = False
 
 
 class Requester:
@@ -109,7 +111,9 @@ class Requester:
         # subpath; other services share the root path.
         parts = urlsplit(self._cfg.endpoint)
         path = parts.path or ""
-        if action.service == self._cfg.up_service or action.service == "up":
+        if action.path:
+            path = path.rstrip("/") + action.path
+        elif action.service == self._cfg.up_service or action.service == "up":
             path = path.rstrip("/") + "/up"
         q = {}
         # Preserve any pre-existing query on the endpoint (rare).
@@ -130,6 +134,8 @@ class Requester:
         }
         if self._cfg.product_code:
             headers["X-Trace-Product-Code"] = self._cfg.product_code
+        if action.workspace_header:
+            headers["X-Top-Workspace-Id"] = self._cfg.workspace_id
         if action.stream:
             headers["Accept"] = "text/event-stream"
 

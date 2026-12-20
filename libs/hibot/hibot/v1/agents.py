@@ -95,6 +95,7 @@ class AgentsService:
             body["SystemPrompt"] = params.system
         for key, value in (
             ("Description", params.description),
+            ("SkipVersionCreation", params.skip_version_creation),
             ("Channels", params.channels),
             ("Config", params.config),
             ("Metadata", params.metadata),
@@ -197,6 +198,7 @@ class AgentsService:
             ("Config", params.config),
             ("Metadata", params.metadata),
             ("MemoryStores", params.memory_stores),
+            ("SkipVersionCreation", params.skip_version_creation),
             ("Icon", params.icon),
             ("ApiProtocolType", params.api_protocol_type),
             ("ModelInteractiveMode", params.model_interactive_mode),

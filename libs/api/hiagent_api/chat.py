@@ -13,13 +13,12 @@
 # limitations under the License.
 import json
 from typing import AsyncGenerator, Generator, Optional
-from urllib.parse import urlparse
 
 from volcengine.ApiInfo import ApiInfo
 from volcengine.Credentials import Credentials
 from volcengine.ServiceInfo import ServiceInfo
 
-from hiagent_api.base import AppAPIMixin, Service
+from hiagent_api.base import AppAPIMixin, Service, parse_top_endpoint
 
 from hiagent_api.chat_types import (
     AgentErrorChatEvent,
@@ -102,6 +101,7 @@ from hiagent_api.chat_types import (
     MessageStartChatEvent,
     MessageWorkflowEvent,
     QARetrieveChatEvent,
+    QARetrieveEndChatEvent,
     QueryAppMessageOauthStatusOpenRequest,
     QueryAppMessageOauthStatusResponse,
     QueryAppSkillAsyncTaskRequest,
@@ -116,6 +116,7 @@ from hiagent_api.chat_types import (
     SetConversationTopRequest,
     SetMessageAnswerUsedRequest,
     StopMessageRequest,
+    StopRunAppWorkflowRequest,
     StreamingChatEventType,
     StreamingWorkflowEventType,
     SuggestionChatEvent,
@@ -150,10 +151,7 @@ class ChatService(Service, AppAPIMixin):
 
     @staticmethod
     def get_service_info(endpoint: str, region: str):
-        parsed = urlparse(endpoint)
-        scheme, hostname = parsed.scheme, parsed.hostname + ":" + str(parsed.port)
-        if not scheme or not hostname:
-            raise Exception(f"invalid endpoint format: {endpoint}")
+        scheme, hostname = parse_top_endpoint(endpoint)
         service_info = ServiceInfo(
             hostname,
             {"Accept": "application/json"},
@@ -702,6 +700,22 @@ class ChatService(Service, AppAPIMixin):
             result,
             by_alias=True,
         )
+
+    def stop_run_app_workflow(
+        self, app_key: str, req: StopRunAppWorkflowRequest
+    ) -> EmptyResponse | BaseError:
+        result = self._post(app_key, "stop_run_app_workflow", req.model_dump(by_alias=True, exclude_none=True))
+        if ChatService.IsErrorResult(result):
+            return BaseError.model_validate_json(result, by_alias=True)
+        return EmptyResponse.model_validate_json(result)
+
+    async def astop_run_app_workflow(
+        self, app_key: str, req: StopRunAppWorkflowRequest
+    ) -> EmptyResponse | BaseError:
+        result = await self._apost(app_key, "stop_run_app_workflow", req.model_dump(by_alias=True, exclude_none=True))
+        if ChatService.IsErrorResult(result):
+            return BaseError.model_validate_json(result, by_alias=True)
+        return EmptyResponse.model_validate_json(result)
 
     def query_run_app_process(
             self, app_key: str, req: QueryRunAppProcessRequest
@@ -1253,7 +1267,7 @@ def parse_chat_event(event_data: dict) -> Optional[ChatEvent]:
         case StreamingChatEventType.qa_retrieve:
             return QARetrieveChatEvent.model_validate(event_data)
         case StreamingChatEventType.qa_retrieve_end:
-            return QARetrieveChatEvent.model_validate(event_data)
+            return QARetrieveEndChatEvent.model_validate(event_data)
         case StreamingChatEventType.terminology_retrieve:
             return TerminologyRetrieveChatEvent.model_validate(event_data)
         case StreamingChatEventType.terminology_retrieve_end:

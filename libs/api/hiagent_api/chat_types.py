@@ -17,6 +17,7 @@ from pydantic import Field
 from strenum import StrEnum
 
 from hiagent_api.base import BaseSchema
+from hiagent_api.workflow_types import ResultArtifact
 
 
 class ErrorData(BaseSchema):
@@ -926,6 +927,7 @@ class GetConversationListRequest(BaseSchema):
 
 
 class ConversationInfo(BaseSchema):
+    is_processing: Optional[bool] = Field(None, validation_alias="IsProcessing")
     app_conversation_id: str = Field(
         description="conversation id",
         validation_alias="AppConversationID",
@@ -1069,7 +1071,27 @@ class GetConversationMessageRequest(BaseSchema):
     )
 
 
+class MessageArtifactReference(BaseSchema):
+    artifact_id: Optional[str] = Field(None, validation_alias="ArtifactID")
+    session_id: Optional[str] = Field(None, validation_alias="SessionID")
+    run_id: Optional[str] = Field(None, validation_alias="RunID")
+    ref_id: Optional[str] = Field(None, validation_alias="RefID")
+    version_id: Optional[str] = Field(None, validation_alias="VersionID")
+    name: Optional[str] = Field(None, validation_alias="Name")
+    mime_type: Optional[str] = Field(None, validation_alias="MIMEType")
+    size_bytes: Optional[int] = Field(None, validation_alias="SizeBytes")
+    sha256: Optional[str] = Field(None, validation_alias="SHA256")
+    seq: Optional[int] = Field(None, validation_alias="Seq")
+
+
+class MessageArtifactManifest(BaseSchema):
+    ready: bool = Field(validation_alias="Ready")
+    items: Optional[list[MessageArtifactReference]] = Field(None, validation_alias="Items")
+
+
 class MessageAnswerInfo(BaseSchema):
+    trace_truncated: Optional[bool] = Field(None, validation_alias="TraceTruncated")
+    artifact_manifest: Optional[MessageArtifactManifest] = Field(None, validation_alias="ArtifactManifest")
     answer: str = Field(
         description="answer",
         validation_alias="Answer",
@@ -1398,6 +1420,7 @@ class WorkflowNode(BaseSchema):
 
 
 class SyncRunAppWorkflowResponse(BaseSchema):
+    result_artifacts: Optional[list[ResultArtifact]] = None
     run_id: str = Field(
         description="run id",
         validation_alias="runId",
@@ -1458,6 +1481,12 @@ class SyncRunAppWorkflowResponse(BaseSchema):
         validation_alias="costToken",
         default=0,
     )
+
+
+class StopRunAppWorkflowRequest(BaseSchema):
+    user_id: str = Field(serialization_alias="UserID")
+    run_id: str = Field(serialization_alias="RunId")
+    user_type: Optional[str] = Field(None, serialization_alias="UserType")
 
 
 class QueryRunAppProcessRequest(BaseSchema):

@@ -73,6 +73,14 @@ class V1UploadBlob:
 
 
 @dataclass
+class V1UploadFile:
+    file_id: Optional[str] = field(default=None, metadata={"json": "FileID"})
+    name: Optional[str] = field(default=None, metadata={"json": "Name"})
+    content_type: Optional[str] = field(default=None, metadata={"json": "ContentType"})
+    size_bytes: Optional[int] = field(default=None, metadata={"json": "SizeBytes"})
+
+
+@dataclass
 class V1Environment:
     id: Optional[str] = field(default=None, metadata={"json": "ID"})
     name: Optional[str] = field(default=None, metadata={"json": "Name"})
@@ -539,12 +547,14 @@ class V1FeishuChannelConfig:
     )
     media_max_mb: Optional[int] = field(default=None, metadata={"json": "MediaMaxMB"})
     block_reply: Optional[bool] = field(default=None, metadata={"json": "BlockReply"})
+    vault_id: Optional[str] = field(default=None, metadata={"json": "VaultID"})
 
 
 @dataclass
 class V1WeComChannelConfig:
     bot_id: Optional[str] = field(default=None, metadata={"json": "BotID"})
     secret: Optional[str] = field(default=None, metadata={"json": "Secret"})
+    vault_id: Optional[str] = field(default=None, metadata={"json": "VaultID"})
 
 
 @dataclass
@@ -960,6 +970,12 @@ class V1MemoryFileUpsertResult:
 class V1UploadBlobParams:
     filename: str
     content_type: str = "application/octet-stream"
+
+
+@dataclass
+class V1UploadFileParams:
+    filename: str
+    content_type: Optional[str] = None
 
 
 @dataclass
@@ -1478,6 +1494,7 @@ class V1AgentNewParams:
     api_protocol_type: Optional[str] = None
     model_interactive_mode: Optional[str] = None
     egress_credentials: Optional[List[Any]] = None
+    skip_version_creation: Optional[bool] = None
 
 
 @dataclass
@@ -1517,6 +1534,7 @@ class V1AgentUpdateParams:
     api_protocol_type: Optional[str] = None
     model_interactive_mode: Optional[str] = None
     egress_credentials: Optional[List[Any]] = None
+    skip_version_creation: Optional[bool] = None
 
 
 @dataclass
@@ -1677,8 +1695,8 @@ class V1ChatCancelRunParams:
 
 @dataclass
 class V1FeishuChannelConfigParams:
-    app_id: str = ""
-    app_secret: str = ""
+    app_id: Optional[str] = None
+    app_secret: Optional[str] = None
     encrypt_key: Optional[str] = None
     verification_token: Optional[str] = None
     domain: Optional[str] = None
@@ -1691,12 +1709,14 @@ class V1FeishuChannelConfigParams:
     text_chunk_limit: Optional[int] = None
     media_max_mb: Optional[int] = None
     block_reply: Optional[bool] = None
+    vault_id: Optional[str] = None
 
 
 @dataclass
 class V1WeComChannelConfigParams:
-    bot_id: str = ""
-    secret: str = ""
+    bot_id: Optional[str] = None
+    secret: Optional[str] = None
+    vault_id: Optional[str] = None
 
 
 @dataclass

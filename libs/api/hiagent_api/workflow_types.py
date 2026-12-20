@@ -81,6 +81,7 @@ class NodeConfig(BaseSchema):
 
 
 class Node(BaseSchema):
+    code: Optional[str] = Field(None, validation_alias="Code")
     id: str = Field(
         description="节点 ID",
         validation_alias="ID",
@@ -108,7 +109,26 @@ class Node(BaseSchema):
     )
 
 
+class NodePort(BaseSchema):
+    node_code: str = Field(validation_alias="NodeCode")
+    port_id: Optional[str] = Field(None, validation_alias="PortID")
+    target_port_id: Optional[str] = Field(None, validation_alias="TargetPortID")
+
+
+class NodeLink(BaseSchema):
+    from_: NodePort = Field(validation_alias="From")
+    to: NodePort = Field(validation_alias="To")
+
+
 class GetWorkflowResponse(BaseSchema):
+    node_links: Optional[list[NodeLink]] = Field(None, validation_alias="NodeLinks")
+    dirty: Optional[bool] = Field(None, validation_alias="Dirty")
+    icon: Optional[str] = Field(None, validation_alias="Icon")
+    create_time: Optional[str] = Field(None, validation_alias="CreateTime")
+    create_user: Optional[str] = Field(None, validation_alias="CreateUser")
+    update_time: Optional[str] = Field(None, validation_alias="UpdateTime")
+    update_user: Optional[str] = Field(None, validation_alias="UpdateUser")
+
     name: str = Field(
         description="工作流名称",
         validation_alias="Name",
@@ -161,7 +181,20 @@ class RunWorkflowRequest(BaseSchema):
     )
 
 
+class ResultArtifact(BaseSchema):
+    up_workspace_id: str
+    namespace: str
+    artifact_id: Optional[str] = None
+    ref_id: Optional[str] = None
+    version_id: Optional[str] = None
+    seq: Optional[int] = None
+    name: str
+    content_type: str
+    size_bytes: int
+
+
 class RunWorkflowResponse(BaseSchema):
+    result_artifacts: Optional[list[ResultArtifact]] = None
     run_id: str = Field(
         description="运行 id",
         validation_alias="runId",

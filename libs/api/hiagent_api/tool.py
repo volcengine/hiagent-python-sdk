@@ -11,14 +11,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from urllib.parse import urlparse
-
 from volcengine.ApiInfo import ApiInfo
 from volcengine.Credentials import Credentials
 from volcengine.ServiceInfo import ServiceInfo
 
 from hiagent_api import tool_types
-from hiagent_api.base import AppAPIMixin, Service
+from hiagent_api.base import AppAPIMixin, Service, parse_top_endpoint
 
 
 class ToolService(Service, AppAPIMixin):
@@ -30,10 +28,7 @@ class ToolService(Service, AppAPIMixin):
 
     @staticmethod
     def get_service_info(endpoint: str, region: str):
-        parsed = urlparse(endpoint)
-        scheme, hostname = parsed.scheme, parsed.hostname + ":" + str(parsed.port)
-        if not scheme or not hostname:
-            raise Exception(f"invalid endpoint format: {endpoint}")
+        scheme, hostname = parse_top_endpoint(endpoint)
         service_info = ServiceInfo(
             hostname,
             {"Accept": "application/json"},
