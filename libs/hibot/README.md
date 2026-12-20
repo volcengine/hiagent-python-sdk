@@ -87,7 +87,7 @@ Top-level (`hibot`):
 
 Resource services live under `client.v1.*`:
 
-- `client.v1.uploads` — `upload_blob` (routes to `/up` subpath via `up` service)
+- `client.v1.uploads` — `upload_file` for chat attachments; `upload_blob` for skill and resource blobs
 - `client.v1.environments` — `create / list / get / update / delete / default / list_workspace_specs`
 - `client.v1.models` — `get / list / create / update / delete / list_providers / list_model_providers / get_model_provider / get_model_provider_credential_schema`
 - `client.v1.prompts` — `create / list / update / delete`
@@ -110,15 +110,23 @@ Resource services live under `client.v1.*`:
 | Domain                         | Service (default)  | Version      |
 | ------------------------------ | ------------------ | ------------ |
 | Hibot API (CRUD/model/chat)    | `hibot-server`     | `2026-04-23` |
-| Uploads                        | `up` (under `/up`) | `2022-01-01` |
+| `upload_file`                  | `hibot-server` (`/v1/files/upload`) | `2026-04-23` |
+| `upload_blob`                  | `up` (under `/up`) | `2022-01-01` |
 
 The active service identifiers can be overridden on `Config` for private
 deployments (`server_service` / `up_service`). The deprecated
 `gateway_service` and `model_service` inputs remain as compatibility aliases
 but all Hibot Actions are signed and routed with `server_service`.
 
-The SDK injects `WorkspaceID` only at the **top level** of each Action body
-(never inside `Payload`), matching the current server IDL.
+JSON actions carry `WorkspaceID` at the top level, never inside `Payload`.
+`upload_file(V1UploadFileParams(filename, content_type), data)` sends signed
+multipart bytes with `X-Top-Workspace-Id`. Pass the result's `file_id` to
+`V1MessageFile(file_id=...)` for chat. The endpoint must forward `/v1/files/upload`.
+
+For Feishu and WeCom channel configs, supply `vault_id` instead of inline bot
+credentials. `None` omits `VaultID`. Blank values are invalid on create and
+update; they do not unbind the channel. Agent create and update omit `skip_version_creation` by default.
+Use `True` only for native Runtime agents used with `AgentVersionRef=latest`.
 
 ## Stream events
 

@@ -48,6 +48,11 @@ class GetArchivedToolResponse(BaseSchema):
         validation_alias="InputSchema"
     )
 
+    output_schema: Optional[FieldDefinition] = Field(None, validation_alias="OutputSchema")
+    input_schema_json: Optional[str] = Field(None, validation_alias="InputSchemaJSON")
+    output_schema_json: Optional[str] = Field(None, validation_alias="OutputSchemaJSON")
+
+
 class ExecArchivedToolRequest(BaseSchema):
     workspace_id: str = Field(
         description="工作空间 id",
@@ -62,6 +67,7 @@ class ExecArchivedToolRequest(BaseSchema):
         serialization_alias="ToolID"
     )
     config: str = Field(
+        default="",
         description="插件临时授权信息, 如果不填, 则使用插件授权信息",
         serialization_alias="Config",
     )

@@ -171,7 +171,12 @@ class Tool(BaseTool):
             description = resp.description
 
         input_schema = {}
-        if resp.input_schema and resp.input_schema.sub_parameters:
+        raw_schema = getattr(resp, "input_schema_json", None)
+        if raw_schema:
+            input_schema = json.loads(raw_schema)
+            if not isinstance(input_schema, dict):
+                raise ValueError("InputSchemaJSON must describe a JSON object")
+        elif resp.input_schema and resp.input_schema.sub_parameters:
             input_inner_schema = convert_hiagent_schema_to_json_schema(resp.input_schema.sub_parameters)
             # 参数类型:
             # -1 any, 0 str, 1 int, 2 bool, 3 number,
