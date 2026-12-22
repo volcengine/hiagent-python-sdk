@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import json
+from contextlib import aclosing, closing
 from typing import AsyncGenerator, Generator, Optional
 
 from volcengine.ApiInfo import ApiInfo
@@ -267,47 +268,43 @@ class ChatService(Service, AppAPIMixin):
             self, app_key: str, chat: ChatRequest
     ) -> Generator[ChatEvent, None, None]:
         chat.response_mode = "streaming"
-        params = chat.model_dump(by_alias=True)
-        g = self._sse_post(app_key, "chat_query_v2", params)
-        for event in g:
-            event_data = json.loads(event.data)
-            chat_event = parse_chat_event(event_data)
-            if chat_event:
-                yield chat_event
+        yield from self._chat_events(app_key, "chat_query_v2", chat.model_dump(by_alias=True))
 
     async def achat_streaming(
             self, app_key: str, chat: ChatRequest
     ) -> AsyncGenerator[ChatEvent, None]:
         chat.response_mode = "streaming"
-        params = chat.model_dump(by_alias=True)
-        g = self._asse_post(app_key, "chat_query_v2", params)
-        async for event in g:
-            event_data = json.loads(event.data)
-            chat_event = parse_chat_event(event_data)
-            if chat_event:
-                yield chat_event
+        async with aclosing(self._achat_events(app_key, "chat_query_v2", chat.model_dump(by_alias=True))) as events:
+            async for event in events:
+                yield event
 
     def chat_again(
             self, app_key: str, chat_again: ChatAgainRequest
     ) -> Generator[ChatEvent, None, None]:
-        params = chat_again.model_dump(by_alias=True)
-        g = self._sse_post(app_key, "query_again_v2", params)
-        for event in g:
-            event_data = json.loads(event.data)
-            chat_event = parse_chat_event(event_data)
-            if chat_event:
-                yield chat_event
+        yield from self._chat_events(app_key, "query_again_v2", chat_again.model_dump(by_alias=True))
 
     async def achat_again(
             self, app_key: str, chat_again: ChatAgainRequest
     ) -> AsyncGenerator[ChatEvent, None]:
-        params = chat_again.model_dump(by_alias=True)
-        g = self._asse_post(app_key, "query_again_v2", params)
-        async for event in g:
-            event_data = json.loads(event.data)
-            chat_event = parse_chat_event(event_data)
-            if chat_event:
-                yield chat_event
+        async with aclosing(self._achat_events(app_key, "query_again_v2", chat_again.model_dump(by_alias=True))) as events:
+            async for event in events:
+                yield event
+
+    def _chat_events(self, app_key: str, route: str, params: dict) -> Generator[ChatEvent, None, None]:
+        with closing(self._sse_post(app_key, route, params)) as events:
+            for event in events:
+                parsed = _decode_chat_data(event.data)
+                if parsed is None:
+                    return
+                yield parsed
+
+    async def _achat_events(self, app_key: str, route: str, params: dict) -> AsyncGenerator[ChatEvent, None]:
+        async with aclosing(self._asse_post(app_key, route, params)) as events:
+            async for event in events:
+                parsed = _decode_chat_data(event.data)
+                if parsed is None:
+                    return
+                yield parsed
 
     def get_conversation_list(
             self, app_key: str, req: GetConversationListRequest
@@ -806,24 +803,14 @@ class ChatService(Service, AppAPIMixin):
     def chat_continue(
             self, app_key: str, chat_continue: ChatContinueRequest
     ) -> Generator[ChatEvent, None, None]:
-        params = chat_continue.model_dump(by_alias=True)
-        g = self._sse_post(app_key, "chat_continue", params)
-        for event in g:
-            event_data = json.loads(event.data)
-            chat_event = parse_chat_event(event_data)
-            if chat_event:
-                yield chat_event
+        yield from self._chat_events(app_key, "chat_continue", chat_continue.model_dump(by_alias=True))
 
     async def achat_continue(
             self, app_key: str, chat_continue: ChatContinueRequest
     ) -> AsyncGenerator[ChatEvent, None]:
-        params = chat_continue.model_dump(by_alias=True)
-        g = self._asse_post(app_key, "chat_continue", params)
-        async for event in g:
-            event_data = json.loads(event.data)
-            chat_event = parse_chat_event(event_data)
-            if chat_event:
-                yield chat_event
+        async with aclosing(self._achat_events(app_key, "chat_continue", chat_continue.model_dump(by_alias=True))) as events:
+            async for event in events:
+                yield event
 
     def list_long_memory(
             self, app_key: str, req: ListLongMemoryRequest
@@ -1244,7 +1231,18 @@ class ChatService(Service, AppAPIMixin):
         )
 
 
-def parse_chat_event(event_data: dict) -> Optional[ChatEvent]:
+def _decode_chat_data(data: str) -> Optional[ChatEvent]:
+    if data.strip() == "[DONE]":
+        return None
+    payload = json.loads(data)
+    if not isinstance(payload, dict) or not isinstance(payload.get("event"), str) or not payload["event"].strip():
+        raise ValueError("chat SSE data must be a JSON object with a non-empty event name")
+    event = parse_chat_event(payload)
+    event._raw_json = data
+    return event
+
+
+def parse_chat_event(event_data: dict) -> ChatEvent:
     match event_data["event"]:
         case StreamingChatEventType.message_start:
             return MessageStartChatEvent.model_validate(event_data)
@@ -1335,7 +1333,7 @@ def parse_chat_event(event_data: dict) -> Optional[ChatEvent]:
         case StreamingChatEventType.flow_end:
             return FlowEndChatEvent.model_validate(event_data)
 
-    return None
+    return ChatEvent.model_validate(event_data)
 
 
 def parse_workflow_event(event_data: dict) -> Optional[WorkflowEvent]:
