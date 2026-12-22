@@ -1022,7 +1022,7 @@ wheels = [
 
 [[package]]
 name = "hiagent-api"
-version = "3.1.1rc1"
+version = "3.3.0"
 source = { editable = "libs/api" }
 dependencies = [
     { name = "aiofiles" },
