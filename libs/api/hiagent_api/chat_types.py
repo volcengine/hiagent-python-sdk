@@ -13,7 +13,7 @@
 # limitations under the License.
 from typing import Optional
 
-from pydantic import Field
+from pydantic import AliasChoices, Field, PrivateAttr
 from strenum import StrEnum
 
 from hiagent_api.base import BaseSchema
@@ -494,6 +494,14 @@ class ChatEvent(BaseSchema):
         default=-1,
         description="created at",
     )
+    stream_id: Optional[str] = None
+    status: Optional[str] = None
+    _raw_json: Optional[str] = PrivateAttr(default=None)
+
+    @property
+    def raw_json(self) -> Optional[str]:
+        """Original SSE data, when received from a chat stream."""
+        return self._raw_json
 
 
 class MessageStartChatEvent(ChatEvent): ...
@@ -584,7 +592,8 @@ class LongTermMemoryRetrieveChatEvent(ChatEvent):
     message_id: str = Field(
         description="message id",
     )
-    query: str = Field(
+    query: Optional[str] = Field(
+        default=None,
         description="query",
     )
 
@@ -596,8 +605,10 @@ class LongTermMemoryRetrieveEndChatEvent(ChatEvent):
     answer: str = Field(
         description="answer",
         default="",
+        validation_alias=AliasChoices("answer", "content"),
     )
-    latency: float = Field(
+    latency: Optional[float] = Field(
+        default=None,
         description="latency",
     )
 
@@ -786,19 +797,25 @@ class MessageOutputEndChatEvent(ChatEvent): ...
 
 
 class MessageCostChatEvent(ChatEvent):
-    input_tokens: int = Field(
+    input_tokens: Optional[int] = Field(
+        default=None,
         description="input tokens",
     )
-    output_tokens: int = Field(
+    output_tokens: Optional[int] = Field(
+        default=None,
         description="output tokens",
     )
-    start_time_first_resp: int = Field(
+    total_tokens: Optional[int] = None
+    start_time_first_resp: Optional[int] = Field(
+        default=None,
         description="start time first resp",
     )
-    latency_first_resp: int = Field(
+    latency_first_resp: Optional[int] = Field(
+        default=None,
         description="latency first resp",
     )
-    latency: float = Field(
+    latency: Optional[float] = Field(
+        default=None,
         description="latency",
     )
 
