@@ -270,9 +270,13 @@ class ObserveService(Service):
                     if isinstance(payload, dict):
                         err_message = payload.get("err_message") or json.dumps(payload)
 
-            for raw_line in resp.iter_lines(decode_unicode=True):
+            # Split on wire line endings before decoding. Requests otherwise
+            # defaults text/* to Latin-1 and may split JSON on a Unicode separator.
+            for raw_line in resp.iter_lines():
                 if raw_line is None:
                     continue
+                if isinstance(raw_line, bytes):
+                    raw_line = raw_line.decode("utf-8")
                 if raw_line == "":
                     handle_event(event, "\n".join(data_buf))
                     event = ""
