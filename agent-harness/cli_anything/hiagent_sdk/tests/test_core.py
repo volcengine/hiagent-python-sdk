@@ -99,6 +99,7 @@ class TestProject:
             )
 
             monkeypatch.setenv("HOME", tmp_home)
+            monkeypatch.setenv("USERPROFILE", tmp_home)
             monkeypatch.delenv("HIAGENT_TOP_ENDPOINT", raising=False)
             monkeypatch.delenv("HIAGENT_AGENT_APP_KEY", raising=False)
             monkeypatch.delenv("HIAGENT_APP_KEY", raising=False)
@@ -126,6 +127,7 @@ class TestProject:
             )
 
             monkeypatch.setenv("HOME", tmp_home)
+            monkeypatch.setenv("USERPROFILE", tmp_home)
             monkeypatch.delenv("VOLC_ACCESSKEY", raising=False)
             monkeypatch.delenv("VOLC_SECRETKEY", raising=False)
 
@@ -135,6 +137,7 @@ class TestProject:
         """Test effective configuration (env vars override project config)."""
         with tempfile.TemporaryDirectory() as tmp_home:
             monkeypatch.setenv("HOME", tmp_home)
+            monkeypatch.setenv("USERPROFILE", tmp_home)
             monkeypatch.delenv("HIAGENT_WORKSPACE_ID", raising=False)
             monkeypatch.delenv("WORKSPACE_ID", raising=False)
             monkeypatch.delenv("HIAGENT_AGENT_APP_KEY", raising=False)
