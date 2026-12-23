@@ -154,7 +154,12 @@ def test_symlink_target_is_replaced_and_link_kept(tmp_path):
     real = tmp_path / "real.bin"
     real.write_bytes(OLD)
     link = tmp_path / "link.bin"
-    link.symlink_to(real)
+    try:
+        link.symlink_to(real)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Creating symlinks requires Developer Mode or the symlink privilege")
+        raise
     service, _ = make_service(_serve())
     _download(service, link)
     assert link.is_symlink()
@@ -165,9 +170,11 @@ def test_existing_file_mode_is_kept(tmp_path):
     target = tmp_path / "private.bin"
     target.write_bytes(OLD)
     target.chmod(0o600)
+    # Windows chmod only sets the read-only flag. Compare the mode it actually set.
+    expected_mode = stat.S_IMODE(target.stat().st_mode) if sys.platform == "win32" else 0o600
     service, _ = make_service(_serve())
     _download(service, target)
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert stat.S_IMODE(target.stat().st_mode) == expected_mode
     assert target.read_bytes() == CONTENT
 
 
