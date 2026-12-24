@@ -191,7 +191,7 @@ class V1SessionChatStream:
         return self._error
 
     def next(self) -> bool:
-        if self._error is not None:
+        if self._closed or self._error is not None:
             return False
         while True:
             if self._pending:
@@ -227,6 +227,8 @@ class V1SessionChatStream:
         if self._closed:
             return
         self._closed = True
+        self._pending.clear()
+        self._iter = None
         if self._resp is not None:
             try:
                 self._resp.close()

@@ -78,6 +78,33 @@ def test_stream_iterator_yields_typed_events():
     assert stream.final_message().id == "m-2"
 
 
+@pytest.mark.parametrize("coalesced", [False, True])
+def test_closed_stream_stops_without_consuming_a_later_frame(coalesced):
+    chunks = _sse(
+        ("message_delta", {"text": "first"}),
+        ("message_delta", {"text": "second"}),
+    )
+    response = _FakeResp([b"".join(chunks)] if coalesced else chunks)
+    with V1SessionChatStream(resp=response) as stream:
+        assert next(stream).delta.text == "first"
+
+    assert response.closed
+    assert not stream.next()
+    assert list(stream) == []
+    assert stream.err is None
+    assert stream.current.delta.text == "first"
+
+
+def test_close_preserves_completed_message():
+    response = _FakeResp(_sse(("run_completed", {"message": {"ID": "m-1"}})))
+    stream = V1SessionChatStream(resp=response)
+    assert next(stream).type == "completed"
+    stream.close()
+    stream.close()
+    assert stream.final_message().id == "m-1"
+    assert not stream.next()
+
+
 def test_stream_init_with_error_short_circuits():
     err = ValueError("boom")
     stream = V1SessionChatStream(error=err)
