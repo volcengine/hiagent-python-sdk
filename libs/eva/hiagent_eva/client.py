@@ -576,7 +576,7 @@ class Client:
 
         return target_content_pairs
 
-    def _wait_task_finished(self, task_id: str):
+    def _wait_task_finished(self, task_id: str) -> eva_types.EvaTaskStatus:
         request = eva_types.GetEvaTaskRequest(
             WorkspaceID=self.workspace_id, Source=EvaTaskSource.DATASET, TaskID=task_id
         )
@@ -590,13 +590,9 @@ class Client:
             time.sleep(1)
             task = self.eva_service.GetEvaTask(request)
 
-    def _wait_task_paused(self, task_id: str):
-        request = eva_types.GetEvaTaskRequest(
-            WorkspaceID=self.workspace_id, Source=EvaTaskSource.DATASET, TaskID=task_id
-        )
-        task = self.eva_service.GetEvaTask(request)
-        while task.ResultTaskStatus.Status not in [
-            eva_types.EvaTaskStatus.PAUSED,
-        ]:
-            time.sleep(1)
-            task = self.eva_service.GetEvaTask(request)
+        return task.ResultTaskStatus.Status
+
+    def _wait_task_paused(self, task_id: str) -> None:
+        status = self._wait_task_finished(task_id)
+        if status != eva_types.EvaTaskStatus.PAUSED:
+            raise RuntimeError(f"Evaluation finished with status {status.value} before it could be paused")
