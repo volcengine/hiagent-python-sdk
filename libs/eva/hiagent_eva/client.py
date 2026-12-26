@@ -560,7 +560,7 @@ class Client:
             target_content_pair = eva_types.EvaTaskResultTargetContentPair(
                 Content=None,
                 ContentThought=None,
-                Round=1,
+                Round=round_counter,
                 MessageID=None,
                 ConversationID=None,
                 Status=eva_types.EvaConversationStatus.FAILED,
