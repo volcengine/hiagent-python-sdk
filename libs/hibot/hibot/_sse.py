@@ -51,6 +51,7 @@ class ByteStreamDecoder:
 
     def __init__(self) -> None:
         self._buf = bytearray()
+        self._after_cr = False
         self._event = ""
         self._data: List[str] = []
         self._frames: List[Frame] = []
@@ -58,14 +59,19 @@ class ByteStreamDecoder:
     def feed(self, chunk: bytes) -> None:
         if not chunk:
             return
-        self._buf.extend(chunk)
+        # CR ends a line immediately. If a CRLF pair straddles two reads,
+        # the next LF belongs to that same line ending.
+        if self._after_cr and chunk.startswith(b"\n"):
+            chunk = chunk[1:]
+        self._after_cr = chunk.endswith(b"\r")
+        self._buf.extend(chunk.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
         while True:
             idx = self._buf.find(b"\n")
             if idx < 0:
                 break
             raw = bytes(self._buf[:idx])
             del self._buf[: idx + 1]
-            line = raw.decode("utf-8", "replace").rstrip("\r")
+            line = raw.decode("utf-8", "replace")
             self._handle_line(line)
 
     def close(self) -> None:

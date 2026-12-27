@@ -31,6 +31,34 @@ def _sse(*frames: tuple[str, dict]) -> list[bytes]:
     return out
 
 
+@pytest.mark.parametrize("newline", [b"\r", b"\r\n", b"\n"])
+def test_stream_line_endings_across_reads(newline):
+    payload = newline.join([
+        b"event: message_delta",
+        'data: {"text":"你好"}'.encode(),
+        b"",
+        b"event: run_completed",
+        b"data: {}",
+        b"",
+        b"",
+    ])
+    chunks = [payload[i:i + 1] for i in range(len(payload))]
+    stream = V1SessionChatStream(resp=_FakeResp(chunks))
+    assert stream.accumulate().content == "你好"
+
+
+def test_cr_dispatches_before_another_read_or_eof():
+    class Response:
+        def iter_bytes(self):
+            yield b'event: message_delta\rdata: {"text":"one"}\r\r'
+            raise AssertionError("read past a complete event")
+
+    stream = V1SessionChatStream(resp=Response())
+    assert stream.next()
+    assert stream.current.type == "delta"
+    assert stream.err is None
+
+
 def test_stream_accumulate_concatenates_deltas():
     chunks = _sse(
         ("message_delta", {"text": "Hel"}),
